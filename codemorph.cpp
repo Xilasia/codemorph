@@ -1,6 +1,7 @@
 #include <codemorph/codemorph.hpp>
 
 #include <array>
+#include <limits>
 #include <stdexcept>
 
 namespace codemorph {
@@ -407,6 +408,25 @@ void hex_to_bytes(const std::string_view value, std::span<std::byte> packed_byte
     index += bin_length;
 }
 
+namespace {
+
+void require_span(std::span<const std::byte> packed_bytes, std::size_t index, std::size_t count) {
+    if (index > packed_bytes.size() || count > packed_bytes.size() - index) {
+        throw std::out_of_range("codemorph source span is shorter than the requested width");
+    }
+}
+
+// Signed overflow is undefined, so the limit is checked before the multiplication.
+template <typename Integer>
+auto append_digits(Integer value, Integer scale, Integer digits) -> Integer {
+    if (value > (std::numeric_limits<Integer>::max() - digits) / scale) {
+        throw std::out_of_range("codemorph decoded value does not fit the return type");
+    }
+    return value * scale + digits;
+}
+
+} // namespace
+
 auto bytes_to_hex(const std::span<const std::byte> bytes) -> std::string {
     static constexpr std::array HEX_DIGITS{'0', '1', '2', '3', '4', '5', '6', '7',
                                            '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
@@ -449,6 +469,7 @@ auto bytes_to_hex(const std::span<const std::byte> bytes) -> std::string {
 
 auto bytes_to_hex(const std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t num_bytes)
     -> std::string {
+    require_span(packed_bytes, index, num_bytes);
     static constexpr std::array HEX_DIGITS = {'0', '1', '2', '3', '4', '5', '6', '7',
                                               '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
 
@@ -685,39 +706,33 @@ auto ascii_to_ebcdic_visa(const std::string_view value) -> std::vector<std::byte
 
 auto bytes_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t byte_width)
     -> int32_t {
+    const std::size_t len = byte_width / 2;
+    require_span(packed_bytes, index, len);
     int32_t result = 0;
-    std::size_t pos = (byte_width / 2 - 1) * 8;
 
-    for (std::size_t i = 0; i < byte_width / 2; i++) {
-        result |= static_cast<int32_t>(packed_bytes[index + i]) << pos;
-        pos -= 8;
+    for (std::size_t i = 0; i < len; ++i) {
+        result = append_digits<int32_t>(result, 256, std::to_integer<int32_t>(packed_bytes[index + i]));
     }
 
-    index += byte_width / 2;
+    index += len;
     return result;
 }
 
 auto bytes_to_int(std::span<const std::byte> packed_bytes, const std::size_t byte_width) -> int32_t {
-    int32_t result = 0;
-    std::size_t pos = (byte_width / 2 - 1) * 8;
-
-    for (std::size_t i = 0; i < byte_width / 2; i++) {
-        result |= static_cast<int32_t>(packed_bytes[i]) << pos;
-        pos -= 8;
-    }
-
-    return result;
+    std::size_t index = 0;
+    return bytes_to_int(packed_bytes, index, byte_width);
 }
 
 auto bcd_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t digit_count) -> int32_t {
-    int32_t result = 0;
     const std::size_t len = digit_count / 2;
+    require_span(packed_bytes, index, len);
+    int32_t result = 0;
 
     for (std::size_t i = 0; i < len; ++i) {
-        const auto byte_val = static_cast<int32_t>(packed_bytes[index + i]);
+        const auto byte_val = std::to_integer<int32_t>(packed_bytes[index + i]);
         const int32_t high = byte_val >> 4 & 0xF;
         const int32_t low = byte_val & 0xF;
-        result = result * 100 + high * 10 + low;
+        result = append_digits<int32_t>(result, 100, high * 10 + low);
     }
 
     index += len;
@@ -725,21 +740,13 @@ auto bcd_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, con
 }
 
 auto bcd_to_int(std::span<const std::byte> packed_bytes, const std::size_t digit_count) -> int32_t {
-    int32_t result = 0;
-    const std::size_t len = digit_count / 2;
-
-    for (std::size_t i = 0; i < len; ++i) {
-        const auto byte_val = static_cast<int32_t>(packed_bytes[i]);
-        const int32_t high = byte_val >> 4 & 0xF;
-        const int32_t low = byte_val & 0xF;
-        result = result * 100 + high * 10 + low;
-    }
-
-    return result;
+    std::size_t index = 0;
+    return bcd_to_int(packed_bytes, index, digit_count);
 }
 
 auto bcd_to_ascii(const std::span<const std::byte> packed_bytes, std::size_t& index, const FieldPadding padding,
                   const std::size_t digit_count) -> std::string {
+    require_span(packed_bytes, index, digit_count / 2 + digit_count % 2);
     std::string value(digit_count, '0');
 
     if (digit_count % 2 != 0) {
@@ -785,6 +792,7 @@ auto bcd_to_ascii(const std::span<const std::byte> packed_bytes, const FieldPadd
 
 auto bytes_to_ascii(std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t byte_count)
     -> std::string {
+    require_span(packed_bytes, index, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++)
@@ -795,6 +803,7 @@ auto bytes_to_ascii(std::span<const std::byte> packed_bytes, std::size_t& index,
 }
 
 auto bytes_to_ascii(std::span<const std::byte> packed_bytes, const std::size_t byte_count) -> std::string {
+    require_span(packed_bytes, 0, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++)
@@ -805,6 +814,7 @@ auto bytes_to_ascii(std::span<const std::byte> packed_bytes, const std::size_t b
 
 auto ebcdic_to_ascii(const std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t byte_count)
     -> std::string {
+    require_span(packed_bytes, index, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++) {
@@ -817,6 +827,7 @@ auto ebcdic_to_ascii(const std::span<const std::byte> packed_bytes, std::size_t&
 }
 
 auto ebcdic_to_ascii(const std::span<const std::byte> packed_bytes, const std::size_t byte_count) -> std::string {
+    require_span(packed_bytes, 0, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++) {
@@ -833,6 +844,7 @@ auto ebcdic_to_ascii(const std::span<const std::byte> packed_bytes, const std::s
 
 auto ebcdic_to_ascii_visa(const std::span<const std::byte> packed_bytes, std::size_t& index,
                           const std::size_t byte_count) -> std::string {
+    require_span(packed_bytes, index, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++) {
@@ -845,6 +857,7 @@ auto ebcdic_to_ascii_visa(const std::span<const std::byte> packed_bytes, std::si
 }
 
 auto ebcdic_to_ascii_visa(const std::span<const std::byte> packed_bytes, const std::size_t byte_count) -> std::string {
+    require_span(packed_bytes, 0, byte_count);
     std::string result(byte_count, '0');
 
     for (std::size_t i = 0; i < byte_count; i++) {
@@ -901,6 +914,7 @@ auto int_to_ebcdic(const int64_t value, const std::size_t digit_count) -> std::v
 
 auto ebcdic_to_int(const std::span<const std::byte> packed_bytes, std::size_t& index, const std::size_t digit_count)
     -> int64_t {
+    require_span(packed_bytes, index, digit_count);
     // EBCDIC digits: '0' = 0xF0, '1' = 0xF1, ..., '9' = 0xF9
     constexpr uint8_t EBCDIC_ZERO = 0xF0;
     constexpr uint8_t EBCDIC_NINE = 0xF9;
@@ -912,11 +926,11 @@ auto ebcdic_to_int(const std::span<const std::byte> packed_bytes, std::size_t& i
 
         // Validate it's an EBCDIC digit
         if (byte_val >= EBCDIC_ZERO && byte_val <= EBCDIC_NINE) {
-            result = result * 10 + static_cast<int64_t>(byte_val - EBCDIC_ZERO);
+            result = append_digits<int64_t>(result, 10, byte_val - EBCDIC_ZERO);
         } else {
             // Not a valid EBCDIC digit - treat as 0 or throw?
             // For robustness, treat invalid bytes as 0
-            result = result * 10;
+            result = append_digits<int64_t>(result, 10, 0);
         }
     }
 

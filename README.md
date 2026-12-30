@@ -18,7 +18,7 @@ include(FetchContent)
 FetchContent_Declare(
     codemorph
     GIT_REPOSITORY https://github.com/Xilasia/codemorph.git
-    GIT_TAG v2.0.0
+    GIT_TAG v2.1.0
     GIT_SHALLOW TRUE
 )
 set(CODEMORPH_ENABLE_TESTING OFF CACHE BOOL "Disable dependency tests")
@@ -26,8 +26,8 @@ FetchContent_MakeAvailable(codemorph)
 target_link_libraries(your_target PRIVATE codemorph::codemorph)
 ```
 
-The `v2.0.0` release tag will be created after this change is merged.
-Before publication, use the PR commit for evaluation.
+Decoders throw `std::out_of_range` when the source span is shorter than the requested width or the value does not fit
+the return type.
 
 ## Build and test
 
@@ -54,4 +54,4 @@ so `find_package(codemorph CONFIG)` resolves the target. A package version confi
 
 ## Migration and historical notes
 
-See [MIGRATION.md](MIGRATION.md) for the breaking changes from v1.1.1 to v2.0.0.
+See [MIGRATION.md](MIGRATION.md) for the decoder checks in v2.1.0 and the breaking changes from v1.1.1 to v2.0.0.
