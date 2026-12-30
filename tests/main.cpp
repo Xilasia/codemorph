@@ -4,6 +4,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <codemorph/codemorph.hpp>
 
+#include <span>
+#include <stdexcept>
+#include <vector>
+
 TEST_CASE("hex_to_bytes converts hex string to byte vector correctly", "[hex_to_bytes]") {
     const std::string hex_input = "4F20A1";
     auto result = codemorph::hex_to_bytes(hex_input);
@@ -44,6 +48,61 @@ TEST_CASE("ascii_to_bcd converts ASCII string to BCD correctly", "[ascii_to_bcd]
     REQUIRE(result.size() == 2);
     REQUIRE(result[0] == std::byte{0x12});
     REQUIRE(result[1] == std::byte{0x34});
+}
+
+TEST_CASE("Decoders reject a width past the source span and keep the index", "[bounds]") {
+    const std::vector<std::byte> packed{std::byte{0xF1}, std::byte{0xF2}};
+    const std::span<const std::byte> source{packed};
+    std::size_t index = 1;
+
+    REQUIRE_THROWS_AS(codemorph::bytes_to_hex(source, index, 2), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bytes_to_int(source, index, 4), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_int(source, index, 4), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_ascii(source, index, codemorph::FieldPadding::LEFT, 3), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bytes_to_ascii(source, index, 2), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_ascii(source, index, 2), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_ascii_visa(source, index, 2), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_int(source, index, 2), std::out_of_range);
+    REQUIRE(index == 1);
+
+    REQUIRE_THROWS_AS(codemorph::bytes_to_int(source, 6), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_int(source, 6), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_ascii(source, codemorph::FieldPadding::NONE, 5), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bytes_to_ascii(source, 3), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_ascii(source, 3), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_ascii_visa(source, 3), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_int(source, 3), std::out_of_range);
+}
+
+TEST_CASE("Decoders reject an index past the source span", "[bounds]") {
+    const std::vector<std::byte> packed{std::byte{0x12}};
+    std::size_t index = 2;
+    REQUIRE_THROWS_AS(codemorph::bytes_to_hex(packed, index, 0), std::out_of_range);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_int(packed, index, 2), std::out_of_range);
+    REQUIRE(index == 2);
+}
+
+TEST_CASE("Integer decoders accept the largest value and reject the next one", "[bounds][overflow]") {
+    const auto bcd_max = codemorph::hex_to_bytes("2147483647");
+    const auto bcd_over = codemorph::hex_to_bytes("2147483648");
+    REQUIRE(codemorph::bcd_to_int(bcd_max, 10) == 2147483647);
+    REQUIRE_THROWS_AS(codemorph::bcd_to_int(bcd_over, 10), std::out_of_range);
+
+    // Leading zeros do not count against the limit.
+    const auto bcd_wide = codemorph::hex_to_bytes("000000000000000000001234");
+    REQUIRE(codemorph::bcd_to_int(bcd_wide, 24) == 1234);
+
+    const auto bin_max = codemorph::hex_to_bytes("7FFFFFFF");
+    const auto bin_over = codemorph::hex_to_bytes("80000000");
+    const auto bin_wide = codemorph::hex_to_bytes("000000000000000102");
+    REQUIRE(codemorph::bytes_to_int(bin_max, 8) == 2147483647);
+    REQUIRE_THROWS_AS(codemorph::bytes_to_int(bin_over, 8), std::out_of_range);
+    REQUIRE(codemorph::bytes_to_int(bin_wide, 18) == 258);
+
+    const auto ebcdic_max = codemorph::ascii_to_ebcdic("9223372036854775807");
+    const auto ebcdic_over = codemorph::ascii_to_ebcdic("9223372036854775808");
+    REQUIRE(codemorph::ebcdic_to_int(ebcdic_max, 19) == 9223372036854775807LL);
+    REQUIRE_THROWS_AS(codemorph::ebcdic_to_int(ebcdic_over, 19), std::out_of_range);
 }
 
 TEST_CASE("bcd_to_ascii converts BCD to ASCII string correctly", "[bcd_to_ascii]") {

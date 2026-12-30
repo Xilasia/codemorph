@@ -1,3 +1,16 @@
+# Migrating to codemorph v2.1.0
+
+No signature, encoding or padding rule changes. Decoders now report input that used to be undefined behavior:
+
+- `bytes_to_hex` (with an index), `bytes_to_int`, `bcd_to_int`, `bcd_to_ascii`, `bytes_to_ascii`, `ebcdic_to_ascii`,
+  `ebcdic_to_ascii_visa` and `ebcdic_to_int` throw `std::out_of_range` when the requested width runs past the source
+  span. The index is not advanced.
+- `bytes_to_int`, `bcd_to_int` and `ebcdic_to_int` throw `std::out_of_range` when the value does not fit the return
+  type. Four binary bytes with the high bit set used to return a negative number; they are now rejected.
+
+A caller that passes untrusted widths must check them first or handle the exception. Use `bcd_to_ascii` for numbers
+wider than nine digits, such as 12-digit amounts.
+
 # Migrating to codemorph v2.0.0
 
 Version 2.0.0 standardizes the library name and introduces source and ABI breaks. There are no compatibility aliases.

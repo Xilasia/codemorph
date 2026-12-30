@@ -46,6 +46,7 @@ void hex_to_bytes(std::string_view value, std::span<std::byte> packed_bytes, std
  * @param index The current read offset in the span. It will be advanced.
  * @param num_bytes The number of bytes to convert.
  * @return A string representing the bytes in hexadecimal format.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto bytes_to_hex(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t num_bytes)
     -> std::string;
@@ -166,6 +167,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param index The current read offset in the span. It will be advanced.
  * @param byte_width The number of hexadecimal digits to read/interpret.
  * @return The integer represented by the bytes.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto bytes_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t byte_width)
     -> int32_t;
@@ -175,6 +177,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param packed_bytes The source span of bytes to read.
  * @param byte_width The number of hexadecimal digits to read/interpret.
  * @return The integer represented by the bytes.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto bytes_to_int(std::span<const std::byte> packed_bytes, std::size_t byte_width) -> int32_t;
 
@@ -184,6 +187,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param index The current read offset in the span. It will be advanced.
  * @param digit_count The number of decimal digits encoded in BCD to read.
  * @return The decoded integer value.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto bcd_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t digit_count)
     -> int32_t;
@@ -193,6 +197,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param packed_bytes The source span of BCD bytes to read.
  * @param digit_count The number of decimal digits encoded in BCD to read.
  * @return The decoded integer value.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto bcd_to_int(std::span<const std::byte> packed_bytes, std::size_t digit_count) -> int32_t;
 
@@ -203,6 +208,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param padding The padding that was originally applied (LEFT, RIGHT, or NONE).
  * @param digit_count The number of ASCII characters expected in the output.
  * @return The ASCII string represented by the BCD.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto bcd_to_ascii(std::span<const std::byte> packed_bytes, std::size_t& index, FieldPadding padding,
                                 std::size_t digit_count) -> std::string;
@@ -213,6 +219,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param padding The padding that was originally applied (LEFT, RIGHT, or NONE).
  * @param digit_count The number of ASCII characters expected in the output.
  * @return The ASCII string represented by the BCD.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto bcd_to_ascii(std::span<const std::byte> packed_bytes, FieldPadding padding, std::size_t digit_count)
     -> std::string;
@@ -223,6 +230,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param index The current read offset in the span. It will be advanced.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto bytes_to_ascii(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t byte_count)
     -> std::string;
@@ -232,6 +240,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param packed_bytes The source span of bytes to read.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto bytes_to_ascii(std::span<const std::byte> packed_bytes, std::size_t byte_count) -> std::string;
 
@@ -241,6 +250,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param index The current read offset in the span. It will be advanced.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those EBCDIC bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto ebcdic_to_ascii(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t byte_count)
     -> std::string;
@@ -250,6 +260,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param packed_bytes The source span of EBCDIC bytes to read.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those EBCDIC bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto ebcdic_to_ascii(std::span<const std::byte> packed_bytes, std::size_t byte_count) -> std::string;
 
@@ -267,6 +278,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param index The current read offset in the span. It will be advanced.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those EBCDIC bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto ebcdic_to_ascii_visa(std::span<const std::byte> packed_bytes, std::size_t& index,
                                         std::size_t byte_count) -> std::string;
@@ -277,6 +289,7 @@ void ascii_to_ebcdic_visa(std::string_view value, std::span<std::byte> packed_by
  * @param packed_bytes The source span of EBCDIC bytes to read.
  * @param byte_count The number of bytes to read.
  * @return The ASCII string represented by those EBCDIC bytes.
+ * @throws std::out_of_range if the source span is shorter than the requested width.
  */
 [[nodiscard]] auto ebcdic_to_ascii_visa(std::span<const std::byte> packed_bytes, std::size_t byte_count) -> std::string;
 
@@ -311,6 +324,7 @@ void int_to_ebcdic(int64_t value, std::span<std::byte> packed_bytes, std::size_t
  * @param index The current read offset in the span. It will be advanced.
  * @param digit_count The number of EBCDIC digits to read.
  * @return The decoded integer value.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto ebcdic_to_int(std::span<const std::byte> packed_bytes, std::size_t& index, std::size_t digit_count)
     -> int64_t;
@@ -320,6 +334,7 @@ void int_to_ebcdic(int64_t value, std::span<std::byte> packed_bytes, std::size_t
  * @param packed_bytes The source span of EBCDIC bytes to read.
  * @param digit_count The number of EBCDIC digits to read.
  * @return The decoded integer value.
+ * @throws std::out_of_range if the source span is too short or the value does not fit the return type.
  */
 [[nodiscard]] auto ebcdic_to_int(std::span<const std::byte> packed_bytes, std::size_t digit_count) -> int64_t;
 
